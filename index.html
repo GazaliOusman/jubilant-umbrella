@@ -1,0 +1,841 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15803d">
+<title>GAZALI IA ÉDUCATION NIGER</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#15803d;--dark:#14532d;--line:#cde8d4}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;background:#edf7ef;color:#183322;font-family:Arial,sans-serif}
+.wrap{max-width:1100px;margin:auto}
+header{background:linear-gradient(135deg,#166534,#22a35a);color:white;padding:20px;border-radius:16px;text-align:center;margin-bottom:14px}
+header h1{font-size:22px;margin:0 0 7px}
+header p{margin:0;font-size:13px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #163b2110}
+h2{font-size:19px;color:var(--dark);margin:0 0 13px}
+h3{font-size:16px;color:var(--dark)}
+label{display:block;font-weight:bold;font-size:13px;margin:10px 0 5px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #b8d7c0;border-radius:9px;font-size:15px;background:white;color:#173322}
+textarea{min-height:85px;resize:vertical}
+button{border:0;border-radius:9px;padding:12px 15px;background:var(--green);color:white;font-weight:bold;font-size:14px;cursor:pointer;margin:5px 4px 5px 0}
+button.secondary{background:#e4f3e8;color:#14532d;border:1px solid #b9ddc2}
+button.danger{background:#b91c1c}
+button:disabled{opacity:.55;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:5px}
+.hidden{display:none!important}
+.note{padding:10px;border-radius:9px;background:#eff8f0;font-size:13px;margin:9px 0;white-space:pre-wrap}
+.error{background:#fff0f0;color:#991b1b}
+.success{background:#e9f9ee;color:#166534}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+hr{border:0;border-top:1px solid var(--line);margin:15px 0}
+.small{font-size:12px;color:#55715d}
+.item{border:1px solid var(--line);padding:11px;border-radius:10px;margin:8px 0}
+
+#ficheImpression{background:white;color:#111;padding:15px}
+#ficheImpression h2{text-align:center;color:#111}
+.infos-fiche{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;border:1px solid #333;padding:10px;margin-bottom:12px;font-size:12px}
+.tableau-conteneur{width:100%;overflow-x:auto}
+.tableau-fiche{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px}
+.tableau-fiche th,.tableau-fiche td{border:1px solid #333;padding:7px;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}
+.tableau-fiche th{background:#e5f3e8;text-align:center}
+.trace-fiche,.observations-fiche,.remediation-fiche{border:1px solid #333;padding:10px;margin-top:10px;font-size:12px;white-space:pre-wrap}
+
+@media(max-width:600px){
+.infos-fiche{grid-template-columns:1fr}
+.tableau-fiche{min-width:1100px}
+}
+@media print{
+@page{size:A4 landscape;margin:8mm}
+body{background:white!important;padding:0!important;margin:0!important}
+body *{visibility:hidden}
+#ficheImpression,#ficheImpression *{visibility:visible}
+#ficheImpression{display:block!important;position:absolute;left:0;top:0;width:100%;padding:0;margin:0;border:0;box-shadow:none}
+.tableau-fiche{font-size:8px}
+.no-print{display:none!important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+<h1>GAZALI IA ÉDUCATION NIGER</h1>
+<p>Préparation de cours et fiches pédagogiques pour les enseignants du Niger</p>
+</header>
+
+<section id="authSection" class="card">
+<h2>Connexion à votre espace</h2>
+<div class="grid">
+<div><label>Nom complet</label><input id="nom" placeholder="Votre nom complet"></div>
+<div><label>Téléphone</label><input id="telephone" type="tel" placeholder="Téléphone"></div>
+<div><label>Adresse e-mail</label><input id="email" type="email" autocomplete="email"></div>
+<div><label>Mot de passe</label><input id="password" type="password" autocomplete="current-password"></div>
+</div>
+<div class="actions">
+<button id="btnInscription" onclick="inscriptionCompte()">Créer mon compte</button>
+<button id="btnConnexion" onclick="connexionCompte()">Se connecter</button>
+</div>
+<div id="authMsg" class="note hidden"></div>
+<p class="small">Après inscription, vérifiez votre e-mail si une confirmation est demandée.</p>
+</section>
+
+<section id="appSection" class="hidden">
+<div class="card">
+<div id="bienvenue"><strong>Mon espace</strong></div>
+<div id="abonnementInfo" class="note">Vérification de l'abonnement...</div>
+<div class="actions">
+<button onclick="afficher('ficheSection')">Préparer une fiche</button>
+<button class="secondary" onclick="afficher('ticketSection')">Activer un ticket</button>
+<button class="secondary" onclick="chargerAbonnement()">Actualiser abonnement</button>
+<button id="adminBtn" class="secondary hidden" onclick="afficher('adminSection')">Administration</button>
+<button class="danger" onclick="deconnexion()">Déconnexion</button>
+</div>
+</div>
+
+<section id="ticketSection" class="card hidden">
+<h2>Abonnement et tickets</h2>
+<p>Choisissez un ticket auprès de l'administrateur, puis saisissez son code.</p>
+<div class="grid">
+<div class="item"><strong>24 heures</strong><br>100 F CFA</div>
+<div class="item"><strong>7 jours</strong><br>500 F CFA</div>
+<div class="item"><strong>30 jours</strong><br>1 500 F CFA</div>
+</div>
+<label>Code du ticket</label>
+<input id="ticketCode" placeholder="Saisir le code">
+<button onclick="activerTicket()">Activer mon ticket</button>
+<div id="ticketMsg" class="note hidden"></div>
+<p class="small">Les paiements électroniques nécessitent une intégration avec un prestataire de paiement.</p>
+</section>
+
+<section id="ficheSection" class="card hidden">
+<h2>Préparer une fiche pédagogique</h2>
+
+<div class="grid">
+<div>
+<label>Niveau</label>
+<select id="niveau" onchange="chargerProgrammes()">
+<option value="">Choisir le niveau</option>
+<option>Préscolaire</option><option>CI</option><option>CP</option>
+<option>CE1</option><option>CE2</option><option>CM1</option>
+<option>CM2</option><option>6e</option><option>5e</option>
+<option>4e</option><option>3e</option><option>2nde</option>
+<option>1ère</option><option>Terminale</option>
+</select>
+</div>
+<div>
+<label>Discipline</label>
+<select id="discipline" onchange="chargerProgrammes()">
+<option value="">Choisir la discipline</option>
+<option>Français</option><option>Mathématiques</option>
+<option>Sciences physiques</option><option>SVT</option>
+<option>Histoire-Géographie</option>
+<option>Éducation civique et morale</option>
+<option>Anglais</option><option>Informatique</option>
+<option value="Autre">Autre</option>
+</select>
+</div>
+</div>
+
+<label>Titre de la leçon</label>
+<select id="titre" onchange="selectionnerProgramme()">
+<option value="">Choisir d'abord le niveau et la discipline</option>
+</select>
+<div id="programmesMsg" class="note hidden"></div>
+
+<label>Compétence visée</label>
+<textarea id="competence"></textarea>
+
+<label>Objectifs spécifiques</label>
+<textarea id="objectifs"></textarea>
+
+<label>Prérequis</label>
+<textarea id="prerequis"></textarea>
+
+<label>Matériel didactique</label>
+<textarea id="materiel"></textarea>
+
+<label>Activités du professeur</label>
+<textarea id="activitesProf"></textarea>
+
+<label>Activités des élèves</label>
+<textarea id="activitesEleves"></textarea>
+
+<label>Trace écrite</label>
+<textarea id="traceEcrite"></textarea>
+
+<label>Observations</label>
+<textarea id="observations"></textarea>
+
+<label>Évaluation</label>
+<textarea id="evaluation"></textarea>
+
+<label>Remédiation</label>
+<textarea id="remediation"></textarea>
+
+<div class="actions no-print">
+<button onclick="genererFiche()">Préparer la fiche</button>
+<button class="secondary" onclick="enregistrerFiche()">Enregistrer</button>
+<button class="secondary" onclick="imprimerFiche()">Imprimer / PDF</button>
+<button class="secondary" onclick="chargerMesFiches()">Mes fiches enregistrées</button>
+<button class="secondary" onclick="nouvelleFiche()">Nouvelle fiche</button>
+</div>
+
+<div id="ficheMsg" class="note hidden"></div>
+
+<div id="ficheImpression" class="card hidden">
+<h2>FICHE PÉDAGOGIQUE</h2>
+<div id="ficheRendu"></div>
+</div>
+
+<div id="mesFiches"></div>
+</section>
+
+<section id="adminSection" class="card hidden">
+<h2>Administration</h2>
+<h3>Générer des tickets</h3>
+<div class="grid">
+<div>
+<label>Durée du ticket</label>
+<select id="typeTicket">
+<option value="24h">24 heures – 100 F CFA</option>
+<option value="7jours">7 jours – 500 F CFA</option>
+<option value="30jours">30 jours – 1 500 F CFA</option>
+</select>
+</div>
+<div>
+<label>Quantité (maximum 100)</label>
+<input id="quantiteTicket" type="number" min="1" max="100" value="5">
+</div>
+</div>
+<button onclick="genererTickets()">Générer les tickets</button>
+<div id="ticketsGeneres" class="note hidden"></div>
+
+<hr>
+<h3>Ajouter un programme scolaire</h3>
+<div class="grid">
+<div><label>Niveau</label><input id="pNiveau" placeholder="Ex. 4e"></div>
+<div><label>Discipline</label><input id="pDiscipline" placeholder="Mathématiques"></div>
+<div><label>Chapitre</label><input id="pChapitre"></div>
+<div><label>Leçon</label><input id="pLecon"></div>
+</div>
+<label>Objectifs</label><textarea id="pObjectifs"></textarea>
+<label>Contenu</label><textarea id="pContenu"></textarea>
+<label>Référence officielle</label><input id="pReference">
+<button onclick="enregistrerProgramme()">Enregistrer le programme</button>
+<div id="programmeAdminMsg" class="note hidden"></div>
+</section>
+</section>
+</div>
+
+<script>
+"use strict";
+
+const SUPABASE_URL="https://palxxdiizpasssvouuks.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_u1EEzrLqV-bgpHw7VOIzJw_esRolkvV";
+
+let supabaseClient=null;
+let utilisateurConnecte=null;
+let roleUtilisateur="";
+let abonnementActif=false;
+let ficheEnCoursId=null;
+let programmesDisponibles=[];
+
+const $=id=>document.getElementById(id);
+
+function message(id,texte,type="note"){
+ const el=$(id);
+ if(!el)return;
+ el.textContent=texte;
+ el.className="note "+type;
+ el.classList.remove("hidden");
+}
+
+function lignesRPC(data){
+ if(Array.isArray(data))return data;
+ if(data&&typeof data==="object")return [data];
+ if(data===true)return [{success:true}];
+ return [];
+}
+
+function initialiserSupabase(){
+ if(!window.supabase?.createClient){
+  message("authMsg","La bibliothèque Supabase ne s'est pas chargée.","error");
+  return false;
+ }
+ try{
+  if(!supabaseClient)
+   supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  return true;
+ }catch(e){
+  message("authMsg","Erreur Supabase : "+e.message,"error");
+  return false;
+ }
+}
+
+function afficher(id){
+ ["ticketSection","ficheSection","adminSection"].forEach(x=>$(x).classList.add("hidden"));
+ $(id).classList.remove("hidden");
+ history.pushState({gazaliSection:id},"","#"+id);
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+window.addEventListener("popstate",e=>{
+ ["ticketSection","ficheSection","adminSection"].forEach(x=>$(x).classList.add("hidden"));
+ if(e.state?.gazaliSection)$(e.state.gazaliSection)?.classList.remove("hidden");
+});
+
+function valeur(id){return String($(id)?.value||"").trim()}
+
+function echapper(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function normaliserTexte(t){
+ return String(t||"").normalize("NFD")
+ .replace(/[\u0300-\u036f]/g,"")
+ .toLowerCase().replace(/\s+/g," ").trim();
+}
+
+async function inscriptionCompte(){
+ if(!initialiserSupabase())return;
+ const nom=valeur("nom"),telephone=valeur("telephone");
+ const email=valeur("email"),password=$("password").value;
+ if(!nom||!email||password.length<6){
+  message("authMsg","Remplissez le nom, l'e-mail et un mot de passe d'au moins 6 caractères.","error");
+  return;
+ }
+ const btn=$("btnInscription");
+ btn.disabled=true;
+ try{
+  const {data,error}=await supabaseClient.auth.signUp({
+   email,password,options:{data:{nom,telephone}}
+  });
+  if(error)throw error;
+  if(data.session&&data.user)await ouvrirEspace(data.user);
+  else message("authMsg","Inscription envoyée. Consultez votre e-mail pour confirmer votre compte.","success");
+ }catch(e){
+  message("authMsg","Inscription impossible : "+e.message,"error");
+ }finally{btn.disabled=false}
+}
+
+async function connexionCompte(){
+ if(!initialiserSupabase())return;
+ const email=valeur("email"),password=$("password").value;
+ if(!email||!password){
+  message("authMsg","Saisissez votre e-mail et votre mot de passe.","error");
+  return;
+ }
+ const btn=$("btnConnexion");
+ btn.disabled=true;
+ try{
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  if(!data.user)throw new Error("Utilisateur non reconnu.");
+  await ouvrirEspace(data.user);
+  message("authMsg","Connexion réussie.","success");
+ }catch(e){
+  message("authMsg","Connexion impossible : "+e.message,"error");
+ }finally{btn.disabled=false}
+}
+
+async function ouvrirEspace(user){
+ utilisateurConnecte=user;
+ $("authSection").classList.add("hidden");
+ $("appSection").classList.remove("hidden");
+ $("bienvenue").textContent="Bienvenue, "+(user.user_metadata?.nom||user.email||"Enseignant");
+ await verifierAdministrateur(user);
+ await chargerAbonnement();
+}
+
+async function verifierAdministrateur(user){
+ roleUtilisateur="";
+ $("adminBtn").classList.add("hidden");
+ try{
+  const {data,error}=await supabaseClient.from("profiles").select("role").eq("id",user.id).maybeSingle();
+  if(error)throw error;
+  roleUtilisateur=String(data?.role||"").trim().toLowerCase();
+  if(roleUtilisateur==="admin")$("adminBtn").classList.remove("hidden");
+ }catch(e){console.warn(e.message)}
+}
+
+async function deconnexion(){
+ try{
+  if(supabaseClient){
+   const {error}=await supabaseClient.auth.signOut();
+   if(error)throw error;
+  }
+  utilisateurConnecte=null;roleUtilisateur="";abonnementActif=false;ficheEnCoursId=null;
+  $("appSection").classList.add("hidden");
+  $("authSection").classList.remove("hidden");
+  message("authMsg","Vous êtes déconnecté.","success");
+ }catch(e){message("authMsg","Erreur de déconnexion : "+e.message,"error")}
+}
+
+async function chargerAbonnement(){
+ const el=$("abonnementInfo");
+ if(!supabaseClient||!utilisateurConnecte){
+  el.textContent="Connectez-vous pour vérifier votre abonnement.";
+  return;
+ }
+ el.textContent="Vérification de l'abonnement...";
+ try{
+  const {data,error}=await supabaseClient.rpc("mon_abonnement_actif");
+  if(error)throw error;
+  const rows=lignesRPC(data);
+  if(!rows.length||rows[0].success===false){
+   abonnementActif=false;
+   el.textContent="Aucun abonnement actif. Activez un ticket.";
+   return;
+  }
+  abonnementActif=true;
+  el.textContent="Abonnement actif"+(rows[0].date_expiration?" jusqu'au "+new Date(rows[0].date_expiration).toLocaleString("fr-FR"):"")+".";
+ }catch(e){
+  abonnementActif=false;
+  el.textContent="Impossible de vérifier l'abonnement : "+e.message;
+ }
+}
+
+async function activerTicket(){
+ if(!initialiserSupabase())return;
+ if(!utilisateurConnecte){message("ticketMsg","Connectez-vous d'abord.","error");return}
+ const code=valeur("ticketCode");
+ if(!code){message("ticketMsg","Saisissez le code du ticket.","error");return}
+ try{
+  const {data,error}=await supabaseClient.rpc("activer_ticket",{p_code:code});
+  if(error)throw error;
+  const rows=lignesRPC(data);
+  if(data===false||rows[0]?.success===false){
+   message("ticketMsg","Le ticket n'a pas pu être activé.","error");return;
+  }
+  message("ticketMsg","Demande traitée. Vérification de votre abonnement...","success");
+  await chargerAbonnement();
+ }catch(e){message("ticketMsg","Activation impossible : "+e.message,"error")}
+}
+
+async function genererTickets(){
+ if(!initialiserSupabase())return;
+ if(!utilisateurConnecte||roleUtilisateur!=="admin"){
+  message("ticketsGeneres","Accès réservé à l'administrateur.","error");return;
+ }
+ const type=$("typeTicket").value,quantite=Number($("quantiteTicket").value);
+ if(!Number.isInteger(quantite)||quantite<1||quantite>100){
+  message("ticketsGeneres","La quantité doit être comprise entre 1 et 100.","error");return;
+ }
+ try{
+  const {data,error}=await supabaseClient.rpc("admin_generate_tickets",{p_type:type,p_quantite:quantite});
+  if(error)throw error;
+  const rows=lignesRPC(data);
+  if(!rows.length){message("ticketsGeneres","Aucun ticket retourné.","error");return}
+  $("ticketsGeneres").textContent="Tickets générés :\n"+rows.map(r=>r.ticket_code||r.code||JSON.stringify(r)).join("\n");
+  $("ticketsGeneres").classList.remove("hidden");
+ }catch(e){message("ticketsGeneres","Erreur : "+e.message,"error")}
+}
+
+async function chargerProgrammesSilencieux(){
+ const niveau=valeur("niveau"),discipline=valeur("discipline");
+ programmesDisponibles=[];
+ const {data,error}=await supabaseClient.from("programmes_scolaires")
+ .select("chapitre,lecon,objectifs,contenu,reference_officielle")
+ .ilike("niveau",niveau).ilike("discipline",discipline).limit(500);
+ if(error)throw error;
+ const vus=new Set();
+ (data||[]).forEach(p=>{
+  const lecon=String(p.lecon||"").trim();
+  const cle=normaliserTexte(lecon);
+  if(lecon&&!vus.has(cle)){vus.add(cle);programmesDisponibles.push(p)}
+ });
+ const s=$("titre");
+ s.replaceChildren(new Option("Choisir un titre de leçon",""));
+ programmesDisponibles.forEach(p=>s.add(new Option(p.lecon,p.lecon)));
+}
+
+async function chargerProgrammes(){
+ if(!initialiserSupabase())return;
+ const niveau=valeur("niveau"),discipline=valeur("discipline");
+ if(!niveau||!discipline)return;
+ message("programmesMsg","Chargement des programmes...");
+ try{
+  await chargerProgrammesSilencieux();
+  if(!programmesDisponibles.length){
+   message("programmesMsg","Aucun titre trouvé pour ce niveau et cette discipline.","error");
+  }else{$("programmesMsg").classList.add("hidden")}
+ }catch(e){message("programmesMsg","Recherche impossible : "+e.message,"error")}
+}
+
+function selectionnerProgramme(){
+ const titre=valeur("titre"),discipline=valeur("discipline"),niveau=valeur("niveau");
+ if(!titre)return;
+ const p=programmesDisponibles.find(x=>normaliserTexte(x.lecon)===normaliserTexte(titre));
+
+ $("objectifs").value=p?.objectifs||`À la fin de la leçon, l'élève doit être capable de :
+- expliquer les notions essentielles de la leçon ;
+- appliquer les connaissances dans des exercices adaptés ;
+- présenter clairement ses résultats.`;
+
+ $("competence").value=p?.contenu||`Mobiliser les connaissances et les méthodes appropriées pour traiter des situations liées à « ${titre} ».`;
+
+ $("prerequis").value=`Connaissances antérieures en ${discipline} en rapport avec la leçon.
+Vérification des acquis par des questions de rappel.`;
+
+ $("materiel").value="Tableau, craie ou marqueur, manuel scolaire, cahiers et supports adaptés.";
+
+ $("activitesProf").value=`1. Présenter une situation en rapport avec ${titre}.
+2. Vérifier les prérequis.
+3. Guider la découverte de la notion.
+4. Expliquer les éléments essentiels.
+5. Proposer des exercices d'application.
+6. Organiser la synthèse.`;
+
+ $("activitesEleves").value=`1. Observer et écouter.
+2. Répondre aux questions.
+3. Rechercher et échanger.
+4. Participer à la construction de la notion.
+5. Réaliser les exercices.
+6. Présenter les résultats et prendre la trace écrite.`;
+
+ $("traceEcrite").value=p?.contenu||"La trace écrite détaillée sera complétée après la préparation de la leçon.";
+ $("evaluation").value=`1. Poser des questions de compréhension.
+2. Proposer des exercices adaptés au niveau ${niveau}.
+3. Vérifier les réponses et les démarches.`;
+ $("observations").value="";
+ $("remediation").value="Identifier les difficultés, reprendre les notions non maîtrisées et proposer des exercices progressifs.";
+
+ rendreFicheDepuisChamps();
+ message("ficheMsg",p?"Programme chargé. Vérifiez et complétez les rubriques.":"Propositions générales chargées. Adaptez-les à la leçon.");
+}
+
+function rendreFicheDepuisChamps(){
+ const niveau=valeur("niveau"),discipline=valeur("discipline"),titre=valeur("titre");
+ const p=programmesDisponibles.find(x=>normaliserTexte(x.lecon)===normaliserTexte(titre));
+ const c=t=>echapper(t).replace(/\n/g,"<br>");
+
+ const objectifs=valeur("objectifs")||"À compléter";
+ const prerequis=valeur("prerequis")||"À compléter";
+ const materiel=valeur("materiel")||"À compléter";
+ const prof=valeur("activitesProf")||"À compléter";
+ const eleves=valeur("activitesEleves")||"À compléter";
+ const trace=valeur("traceEcrite")||"À compléter";
+ const evaluation=valeur("evaluation")||"À compléter";
+ const observations=valeur("observations")||"À compléter";
+ const remediation=valeur("remediation")||"À compléter";
+
+ $("ficheRendu").innerHTML=`
+ <div class="infos-fiche">
+ <div><strong>Établissement :</strong> ................................</div>
+ <div><strong>Année scolaire :</strong> ..............................</div>
+ <div><strong>Niveau :</strong> ${c(niveau)}</div>
+ <div><strong>Discipline :</strong> ${c(discipline)}</div>
+ <div><strong>Chapitre :</strong> ${c(p?.chapitre||"À compléter")}</div>
+ <div><strong>Titre :</strong> ${c(titre)}</div>
+ <div><strong>Séance :</strong> À compléter</div>
+ <div><strong>Durée :</strong> À préciser</div>
+ <div><strong>Référence :</strong> ${c(p?.reference_officielle||"À compléter")}</div>
+ <div><strong>Enseignant :</strong> ................................</div>
+ </div>
+
+ <div class="tableau-conteneur">
+ <table class="tableau-fiche">
+ <thead>
+ <tr>
+ <th>Objectifs</th>
+ <th>Étapes</th>
+ <th>Durée</th>
+ <th>Activités du professeur</th>
+ <th>Activités des élèves</th>
+ <th>Situations</th>
+ <th>Techniques</th>
+ <th>Supports</th>
+ </tr>
+ </thead>
+ <tbody>
+ <tr>
+ <td>${c(objectifs)}</td>
+ <td>Prérequis</td>
+ <td>À préciser</td>
+ <td>Vérifie les connaissances antérieures et pose des questions.</td>
+ <td>Répondent aux questions et rappellent les acquis.</td>
+ <td>${c(prerequis)}</td>
+ <td>Questions-réponses et rappel.</td>
+ <td>${c(materiel)}</td>
+ </tr>
+ <tr>
+ <td>${c(objectifs)}</td>
+ <td>Savoirs nouveaux</td>
+ <td>À préciser</td>
+ <td>${c(prof)}</td>
+ <td>${c(eleves)}</td>
+ <td>Situation d'apprentissage liée à la leçon.</td>
+ <td>Observation, explication et échanges.</td>
+ <td>${c(materiel)}</td>
+ </tr>
+ <tr>
+ <td>${c(objectifs)}</td>
+ <td>Trace écrite</td>
+ <td>À préciser</td>
+ <td>Organise la synthèse et explique les notions essentielles.</td>
+ <td>Participent à la synthèse et copient la leçon.</td>
+ <td>Résumé des notions essentielles.</td>
+ <td>Synthèse et reformulation.</td>
+ <td>Tableau, cahiers et manuel.</td>
+ </tr>
+ <tr>
+ <td>${c(objectifs)}</td>
+ <td>Évaluation</td>
+ <td>À préciser</td>
+ <td>Propose des exercices et corrige les réponses.</td>
+ <td>Répondent individuellement aux exercices.</td>
+ <td>${c(evaluation)}</td>
+ <td>Exercices d'application.</td>
+ <td>Cahiers et tableau.</td>
+ </tr>
+ </tbody>
+ </table>
+ </div>
+
+ <div class="trace-fiche"><strong>TRACE ÉCRITE</strong><br><br>${c(trace)}</div>
+ <div class="observations-fiche"><strong>OBSERVATIONS</strong><br><br>${c(observations)}</div>
+ <div class="remediation-fiche"><strong>REMÉDIATION</strong><br><br>${c(remediation)}</div>
+ `;
+
+ $("ficheImpression").classList.remove("hidden");
+}
+
+async function genererFiche(){
+ const niveau=valeur("niveau"),discipline=valeur("discipline"),titre=valeur("titre");
+ if(!niveau||!discipline||!titre){
+  message("ficheMsg","Choisissez le niveau, la discipline et la leçon.","error");return;
+ }
+
+ const bouton=document.querySelector('#ficheSection button[onclick="genererFiche()"]');
+ if(bouton){bouton.disabled=true;bouton.textContent="Préparation...";}
+
+ message("ficheMsg","Génération de la fiche en cours...");
+
+ try{
+  const reponse=await fetch("/.netlify/functions/generer-fiche",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({classe:niveau,matiere:discipline,lecon:titre})
+  });
+  let resultat;
+  try{resultat=await reponse.json()}catch{throw new Error("Réponse du serveur invalide.")}
+  if(!reponse.ok||!resultat.succes)throw new Error(resultat.erreur||"Erreur du serveur Netlify.");
+
+  const f=resultat.fiche||resultat;
+  const champs={
+   competence:"competence",
+   objectifs:"objectifs",
+   prerequis:"prerequis",
+   materiel:"materiel",
+   activites_professeur:"activitesProf",
+   activites_eleves:"activitesEleves",
+   trace_ecrite:"traceEcrite",
+   observations:"observations",
+   evaluation:"evaluation",
+   remediation:"remediation"
+  };
+
+  Object.entries(champs).forEach(([cle,id])=>{
+   if(f[cle]!==undefined)$(id).value=f[cle]||"";
+  });
+
+  rendreFicheDepuisChamps();
+  message("ficheMsg","Fiche préparée. Vérifiez son contenu avant l'enregistrement.","success");
+ }catch(e){
+  message("ficheMsg","Erreur : "+e.message,"error");
+ }finally{
+  if(bouton){bouton.disabled=false;bouton.textContent="Préparer la fiche";}
+ }
+}
+
+async function enregistrerFiche(){
+ if(!initialiserSupabase())return;
+ if(!utilisateurConnecte){message("ficheMsg","Connectez-vous d'abord.","error");return}
+ if(!valeur("niveau")||!valeur("discipline")||!valeur("titre")){
+  message("ficheMsg","Choisissez le niveau, la discipline et la leçon.","error");return;
+ }
+
+ if(!$("ficheRendu").innerHTML)rendreFicheDepuisChamps();
+
+ const p=programmesDisponibles.find(x=>normaliserTexte(x.lecon)===normaliserTexte(valeur("titre")));
+ const record={
+  user_id:utilisateurConnecte.id,
+  niveau:valeur("niveau"),
+  discipline:valeur("discipline"),
+  titre:valeur("titre"),
+  programme_reference:p?.reference_officielle||"",
+  competence:valeur("competence"),
+  objectifs:valeur("objectifs"),
+  prerequis:valeur("prerequis"),
+  materiel:valeur("materiel"),
+  deroulement:{
+   activites_professeur:valeur("activitesProf"),
+   activites_eleves:valeur("activitesEleves"),
+   trace_ecrite:valeur("traceEcrite"),
+   observations:valeur("observations")
+  },
+  evaluation:valeur("evaluation"),
+  remediation:valeur("remediation")
+ };
+
+ try{
+  let resultat;
+  if(ficheEnCoursId){
+   resultat=await supabaseClient.from("fiches_pedagogiques")
+   .update(record).eq("id",ficheEnCoursId)
+   .eq("user_id",utilisateurConnecte.id).select("id").single();
+  }else{
+   resultat=await supabaseClient.from("fiches_pedagogiques")
+   .insert(record).select("id").single();
+  }
+  if(resultat.error)throw resultat.error;
+  if(resultat.data?.id)ficheEnCoursId=resultat.data.id;
+  message("ficheMsg","Fiche enregistrée avec succès !","success");
+  await chargerMesFiches();
+ }catch(e){message("ficheMsg","Enregistrement impossible : "+e.message,"error")}
+}
+
+async function chargerMesFiches(){
+ if(!initialiserSupabase()||!utilisateurConnecte)return;
+ const zone=$("mesFiches");
+ zone.textContent="Chargement de vos fiches...";
+ try{
+  const {data,error}=await supabaseClient.from("fiches_pedagogiques")
+  .select("id,titre,niveau,discipline,created_at")
+  .eq("user_id",utilisateurConnecte.id)
+  .order("created_at",{ascending:false}).limit(500);
+  if(error)throw error;
+  zone.replaceChildren();
+  const h=document.createElement("h3");
+  h.textContent="Mes fiches enregistrées ("+(data||[]).length+")";
+  zone.appendChild(h);
+  if(!data?.length){
+   const p=document.createElement("p");p.textContent="Aucune fiche enregistrée.";
+   zone.appendChild(p);return;
+  }
+  data.forEach(f=>{
+   const bloc=document.createElement("div");bloc.className="item";
+   const t=document.createElement("strong");t.textContent=f.titre||"Sans titre";
+   const d=document.createElement("p");d.textContent=(f.niveau||"")+" – "+(f.discipline||"");
+   const b=document.createElement("button");b.textContent="Ouvrir / Modifier";
+   b.onclick=()=>ouvrirFiche(f.id);
+   bloc.append(t,d,b);zone.appendChild(bloc);
+  });
+ }catch(e){zone.textContent="Erreur de chargement : "+e.message}
+}
+
+async function ouvrirFiche(id){
+ if(!initialiserSupabase()||!utilisateurConnecte)return;
+ try{
+  const {data,error}=await supabaseClient.from("fiches_pedagogiques")
+  .select("*").eq("id",id).eq("user_id",utilisateurConnecte.id).single();
+  if(error)throw error;
+  ficheEnCoursId=data.id;
+  $("niveau").value=data.niveau||"";
+  $("discipline").value=data.discipline||"";
+  await chargerProgrammesSilencieux();
+  const s=$("titre");
+  if(data.titre&&!Array.from(s.options).some(o=>o.value===data.titre))s.add(new Option(data.titre,data.titre));
+  s.value=data.titre||"";
+
+  ["competence","objectifs","prerequis","materiel","evaluation","remediation"]
+  .forEach(id=>$(id).value=data[id]||"");
+
+  let d=data.deroulement||{};
+  if(typeof d==="string"){try{d=JSON.parse(d)}catch{d={}}}
+  $("activitesProf").value=d.activites_professeur||"";
+  $("activitesEleves").value=d.activites_eleves||"";
+  $("traceEcrite").value=d.trace_ecrite||"";
+  $("observations").value=d.observations||"";
+
+  afficher("ficheSection");
+  rendreFicheDepuisChamps();
+  message("ficheMsg","Fiche ouverte. Vous pouvez la modifier.","success");
+ }catch(e){message("ficheMsg","Ouverture impossible : "+e.message,"error")}
+}
+
+function nouvelleFiche(){
+ ficheEnCoursId=null;
+ [
+ "niveau","discipline","titre","competence","objectifs","prerequis",
+ "materiel","activitesProf","activitesEleves","traceEcrite",
+ "observations","evaluation","remediation"
+ ].forEach(id=>$(id).value="");
+ $("titre").replaceChildren(new Option("Choisir un titre de leçon",""));
+ $("ficheRendu").innerHTML="";
+ $("ficheImpression").classList.add("hidden");
+ $("mesFiches").replaceChildren();
+ message("ficheMsg","Nouvelle fiche prête.","success");
+}
+
+function imprimerFiche(){
+ if(!$("ficheRendu").innerHTML){
+  message("ficheMsg","Préparez d'abord votre fiche.","error");return;
+ }
+ window.print();
+}
+
+async function enregistrerProgramme(){
+ if(!initialiserSupabase())return;
+ if(!utilisateurConnecte||roleUtilisateur!=="admin"){
+  message("programmeAdminMsg","Accès réservé à l'administrateur.","error");return;
+ }
+ const record={
+  niveau:valeur("pNiveau"),
+  discipline:valeur("pDiscipline"),
+  chapitre:valeur("pChapitre"),
+  lecon:valeur("pLecon"),
+  objectifs:valeur("pObjectifs"),
+  contenu:valeur("pContenu"),
+  reference_officielle:valeur("pReference")
+ };
+ if(!record.niveau||!record.discipline||!record.lecon){
+  message("programmeAdminMsg","Niveau, discipline et leçon sont obligatoires.","error");return;
+ }
+ try{
+  const {error}=await supabaseClient.from("programmes_scolaires").insert(record);
+  if(error)throw error;
+  message("programmeAdminMsg","Programme enregistré avec succès.","success");
+ }catch(e){message("programmeAdminMsg","Enregistrement impossible : "+e.message,"error")}
+}
+
+async function verifierSession(){
+ if(!initialiserSupabase())return;
+ try{
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error)throw error;
+  if(data.session?.user)await ouvrirEspace(data.session.user);
+ }catch(e){message("authMsg","Vérification de session impossible : "+e.message,"error")}
+}
+
+window.inscriptionCompte=inscriptionCompte;
+window.connexionCompte=connexionCompte;
+window.deconnexion=deconnexion;
+window.afficher=afficher;
+window.chargerAbonnement=chargerAbonnement;
+window.activerTicket=activerTicket;
+window.genererTickets=genererTickets;
+window.genererFiche=genererFiche;
+window.enregistrerFiche=enregistrerFiche;
+window.chargerMesFiches=chargerMesFiches;
+window.ouvrirFiche=ouvrirFiche;
+window.nouvelleFiche=nouvelleFiche;
+window.chargerProgrammes=chargerProgrammes;
+window.selectionnerProgramme=selectionnerProgramme;
+window.enregistrerProgramme=enregistrerProgramme;
+window.imprimerFiche=imprimerFiche;
+
+if(document.readyState==="loading"){
+ document.addEventListener("DOMContentLoaded",verifierSession,{once:true});
+}else{
+ verifierSession();
+}
+</script>
+</body>
+</html>
