@@ -1,0 +1,7 @@
+
+{
+  "name": "gazali-ia-education-niger",
+  "version": "1.0.0",
+  "description": "Application pédagogique avec Google Gemini et Netlify",
+  "private": true
+}
