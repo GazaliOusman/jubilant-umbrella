@@ -148,31 +148,22 @@ body *{visibility:hidden}
 
 <label>Compétence visée</label>
 <textarea id="competence"></textarea>
-
 <label>Objectifs spécifiques</label>
 <textarea id="objectifs"></textarea>
-
 <label>Prérequis</label>
 <textarea id="prerequis"></textarea>
-
 <label>Matériel didactique</label>
 <textarea id="materiel"></textarea>
-
 <label>Activités du professeur</label>
 <textarea id="activitesProf"></textarea>
-
 <label>Activités des élèves</label>
 <textarea id="activitesEleves"></textarea>
-
 <label>Trace écrite</label>
 <textarea id="traceEcrite"></textarea>
-
 <label>Observations</label>
 <textarea id="observations"></textarea>
-
 <label>Évaluation</label>
 <textarea id="evaluation"></textarea>
-
 <label>Remédiation</label>
 <textarea id="remediation"></textarea>
 
@@ -185,12 +176,10 @@ body *{visibility:hidden}
 </div>
 
 <div id="ficheMsg" class="note hidden"></div>
-
 <div id="ficheImpression" class="card hidden">
 <h2>FICHE PÉDAGOGIQUE</h2>
 <div id="ficheRendu"></div>
 </div>
-
 <div id="mesFiches"></div>
 </section>
 
@@ -606,28 +595,72 @@ function rendreFicheDepuisChamps(){
  $("ficheImpression").classList.remove("hidden");
 }
 
+/* FONCTION DE GÉNÉRATION CORRIGÉE */
 async function genererFiche(){
- const niveau=valeur("niveau"),discipline=valeur("discipline"),titre=valeur("titre");
+ const niveau=valeur("niveau");
+ const discipline=valeur("discipline");
+ const titre=valeur("titre");
+
  if(!niveau||!discipline||!titre){
-  message("ficheMsg","Choisissez le niveau, la discipline et la leçon.","error");return;
+  message("ficheMsg","Choisissez le niveau, la discipline et la leçon.","error");
+  return;
  }
 
- const bouton=document.querySelector('#ficheSection button[onclick="genererFiche()"]');
- if(bouton){bouton.disabled=true;bouton.textContent="Préparation...";}
+ if(!initialiserSupabase())return;
 
- message("ficheMsg","Génération de la fiche en cours...");
+ const bouton=document.querySelector('#ficheSection button[onclick="genererFiche()"]');
+
+ if(bouton){
+  bouton.disabled=true;
+  bouton.textContent="Préparation...";
+ }
+
+ message("ficheMsg","Génération de votre fiche pédagogique en cours...");
 
  try{
+  const {data:sessionData,error:sessionError}=
+   await supabaseClient.auth.getSession();
+
+  if(sessionError)throw sessionError;
+
+  const accessToken=sessionData.session?.access_token;
+
+  if(!accessToken){
+   throw new Error("Session expirée. Déconnectez-vous puis reconnectez-vous.");
+  }
+
   const reponse=await fetch("/.netlify/functions/generer-fiche",{
    method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({classe:niveau,matiere:discipline,lecon:titre})
+   headers:{
+    "Content-Type":"application/json",
+    "Authorization":"Bearer "+accessToken
+   },
+   body:JSON.stringify({
+    classe:niveau,
+    matiere:discipline,
+    lecon:titre,
+    programme:"Programme scolaire du Niger"
+   })
   });
-  let resultat;
-  try{resultat=await reponse.json()}catch{throw new Error("Réponse du serveur invalide.")}
-  if(!reponse.ok||!resultat.succes)throw new Error(resultat.erreur||"Erreur du serveur Netlify.");
 
-  const f=resultat.fiche||resultat;
+  let resultat;
+
+  try{
+   resultat=await reponse.json();
+  }catch{
+   throw new Error("Réponse serveur invalide. Vérifiez le déploiement Netlify.");
+  }
+
+  if(!reponse.ok||resultat.succes!==true){
+   throw new Error(
+    resultat.erreur||
+    resultat.error||
+    "Erreur du serveur : "+reponse.status
+   );
+  }
+
+  const f=resultat.fiche||{};
+
   const champs={
    competence:"competence",
    objectifs:"objectifs",
@@ -642,15 +675,35 @@ async function genererFiche(){
   };
 
   Object.entries(champs).forEach(([cle,id])=>{
-   if(f[cle]!==undefined)$(id).value=f[cle]||"";
+   if(f[cle]!==undefined){
+    $(id).value=f[cle]||"";
+   }
   });
 
   rendreFicheDepuisChamps();
-  message("ficheMsg","Fiche préparée. Vérifiez son contenu avant l'enregistrement.","success");
+
+  message(
+   "ficheMsg",
+   "Fiche pédagogique générée avec succès ! Vérifiez puis enregistrez.",
+   "success"
+  );
+
  }catch(e){
-  message("ficheMsg","Erreur : "+e.message,"error");
+
+  console.error("Erreur génération fiche :",e);
+
+  message(
+   "ficheMsg",
+   "Erreur : "+e.message,
+   "error"
+  );
+
  }finally{
-  if(bouton){bouton.disabled=false;bouton.textContent="Préparer la fiche";}
+
+  if(bouton){
+   bouton.disabled=false;
+   bouton.textContent="Préparer la fiche";
+  }
  }
 }
 
@@ -839,4 +892,3 @@ if(document.readyState==="loading"){
 </script>
 </body>
 </html>
-<!-- Mise à jour du projet -->
