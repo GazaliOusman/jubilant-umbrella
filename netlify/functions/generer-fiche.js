@@ -1,4 +1,3 @@
-
 const CHAMPS = [
   "competence",
   "objectifs",
@@ -23,39 +22,55 @@ exports.handler = async (event) => {
   const reponse = (statusCode, data) => ({
     statusCode,
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store"
     },
     body: JSON.stringify(data)
   });
 
+  const erreur = (statusCode, message) =>
+    reponse(statusCode, {
+      succes: false,
+      erreur: message,
+      error: message
+    });
+
   if (event.httpMethod !== "POST") {
-    return reponse(405, { error: "Méthode non autorisée." });
+    return erreur(405, "Méthode non autorisée.");
   }
 
-  const SUPABASE_URL = process.env.SUPABASE_URL;
-  const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY;
+  const SUPABASE_URL =
+    (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+
+  const SUPABASE_KEY =
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY;
+
   const OPENAI_KEY = process.env.OPENAI_API_KEY;
 
   if (!SUPABASE_URL || !SUPABASE_KEY || !OPENAI_KEY) {
-    return reponse(500, {
-      error: "Configuration serveur incomplète."
-    });
+    console.error("Variables serveur manquantes.");
+    return erreur(
+      500,
+      "Configuration serveur incomplète. Vérifiez les variables Netlify."
+    );
   }
 
   try {
-    // 1. Vérification du jeton utilisateur
+    // 1. Vérification du jeton de connexion
+    const headers = event.headers || {};
     const authHeader =
-      event.headers.authorization ||
-      event.headers.Authorization ||
+      headers.authorization ||
+      headers.Authorization ||
       "";
 
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
 
     if (!match) {
-      return reponse(401, {
-        error: "Authentification nécessaire."
-      });
+      return erreur(
+        401,
+        "Connexion nécessaire. Reconnectez-vous."
+      );
     }
 
     const token = match[1];
@@ -66,16 +81,17 @@ exports.handler = async (event) => {
       "Content-Type": "application/json"
     };
 
-    // 2. Vérifier l'utilisateur connecté
+    // 2. Vérifier l'utilisateur
     const authResponse = await fetch(
       `${SUPABASE_URL}/auth/v1/user`,
       { headers: supabaseHeaders }
     );
 
     if (!authResponse.ok) {
-      return reponse(401, {
-        error: "Session invalide ou expirée."
-      });
+      return erreur(
+        401,
+        "Session expirée. Reconnectez-vous."
+      );
     }
 
     const user = await authResponse.json();
@@ -87,24 +103,31 @@ exports.handler = async (event) => {
     );
 
     if (!profileResponse.ok) {
-      return reponse(403, {
-        error: "Impossible de vérifier le profil."
-      });
+      console.error(
+        "Erreur profil :",
+        await profileResponse.text()
+      );
+
+      return erreur(
+        403,
+        "Impossible de vérifier votre profil Supabase."
+      );
     }
 
     const profiles = await profileResponse.json();
     const profile = profiles[0];
 
     if (!profile) {
-      return reponse(403, {
-        error: "Profil utilisateur introuvable."
-      });
+      return erreur(
+        403,
+        "Profil utilisateur introuvable."
+      );
     }
 
     const isAdmin =
       String(profile.role || "").trim().toLowerCase() === "admin";
 
-    // 4. Vérifier l'abonnement ou le ticket
+    // 4. Vérifier le ticket ou l'abonnement
     if (!isAdmin) {
       const abonnementResponse = await fetch(
         `${SUPABASE_URL}/rest/v1/rpc/mon_abonnement_actif`,
@@ -116,47 +139,71 @@ exports.handler = async (event) => {
       );
 
       if (!abonnementResponse.ok) {
-        return reponse(403, {
-          error: "Vérification de l'abonnement impossible."
-        });
+        console.error(
+          "Erreur abonnement :",
+          await abonnementResponse.text()
+        );
+
+        return erreur(
+          403,
+          "Vérification de l'abonnement impossible."
+        );
       }
 
       const abonnement = await abonnementResponse.json();
 
-      const actif = Array.isArray(abonnement)
-        ? abonnement.some(value => value === true)
-        : abonnement === true;
+      const actif =
+        abonnement === true ||
+        (
+          Array.isArray(abonnement) &&
+          abonnement.some(v =>
+            v === true ||
+            v?.success === true ||
+            v?.actif === true
+          )
+        ) ||
+        (
+          abonnement &&
+          typeof abonnement === "object" &&
+          (
+            abonnement.success === true ||
+            abonnement.actif === true ||
+            abonnement.abonnement_actif === true
+          )
+        );
 
       if (!actif) {
-        return reponse(403, {
-          error: "Accès refusé : aucun abonnement ou ticket actif."
-        });
+        return erreur(
+          403,
+          "Aucun abonnement ou ticket actif. Activez un ticket."
+        );
       }
     }
 
-    // 5. Lire les données envoyées par index.html
+    // 5. Récupérer les données du formulaire
     let body;
 
     try {
       body = JSON.parse(event.body || "{}");
     } catch {
-      return reponse(400, {
-        error: "Données JSON invalides."
-      });
+      return erreur(400, "Données JSON invalides.");
     }
 
     const classe = String(body.classe || "").trim();
     const matiere = String(body.matiere || "").trim();
     const lecon = String(body.lecon || "").trim();
+
     const programme = String(
-      body.programme || "Programme officiel du Niger"
+      body.programme || "Programme scolaire du Niger"
     ).trim();
+
     const consignes = String(body.consignes || "").trim();
 
     if (!matiere || !lecon) {
-      return reponse(400, {
-        error: "La matière et la leçon sont obligatoires."
-      });
+      return erreur(
+        400,
+        "La matière et la leçon sont obligatoires."
+      );
     }
 
     if (
@@ -166,59 +213,60 @@ exports.handler = async (event) => {
       programme.length > 2000 ||
       consignes.length > 2000
     ) {
-      return reponse(400, {
-        error: "Certains champs sont trop longs."
-      });
+      return erreur(400, "Certains champs sont trop longs.");
     }
 
-    // 6. Préparer la demande pédagogique
+    // 6. Préparer la structure de la fiche
     const structure = Object.fromEntries(
       CHAMPS.map(champ => [champ, ""])
     );
 
     const prompt = `
-Tu es un expert en pédagogie et en enseignement au Niger.
+Tu es un spécialiste de la préparation pédagogique
+et du système éducatif du Niger.
 
-Crée une fiche pédagogique complète, rigoureuse et adaptée
-au programme scolaire nigérien.
+Prépare une fiche pédagogique complète,
+claire et adaptée au niveau scolaire demandé.
 
-CLASSE : ${classe || "Non précisée"}
+CLASSE : ${classe}
 MATIÈRE : ${matiere}
 LEÇON : ${lecon}
 PROGRAMME : ${programme}
 CONSIGNES : ${consignes || "Aucune"}
 
-EXIGENCES :
+La fiche doit contenir :
+- La compétence visée.
+- Les objectifs pédagogiques.
+- Les prérequis.
+- Le matériel didactique.
+- Les activités du professeur.
+- Les activités des élèves.
+- L'introduction.
+- Les définitions.
+- Les explications.
+- Les règles et propriétés.
+- Les exemples corrigés.
+- Les exercices.
+- Les corrigés détaillés.
+- La trace écrite.
+- Les observations.
+- L'évaluation.
+- La remédiation.
 
-1. Présenter clairement la compétence visée.
-2. Détailler les objectifs pédagogiques.
-3. Identifier les prérequis et le matériel.
-4. Séparer les activités du professeur et celles des élèves.
-5. Développer l'introduction, les définitions et les explications.
-6. Présenter les règles et propriétés importantes.
-7. Donner des exemples concrets entièrement corrigés.
-8. Proposer plusieurs exercices d'application.
-9. Fournir les corrigés détaillés.
-10. Rédiger une trace écrite claire et structurée.
-11. Ajouter l'évaluation, les observations et la remédiation.
+Sépare clairement les activités du professeur
+et celles des élèves.
 
-Les activités du professeur et des élèves doivent être
-présentées séparément.
+Ne fabrique pas de références officielles.
+Si le programme officiel n'est pas fourni,
+présente le contenu comme une proposition à vérifier.
 
-La trace écrite doit être complète, compréhensible et prête
-à être copiée par les élèves.
-
-Ne pas inventer de références officielles.
-Adapter le contenu au niveau scolaire demandé.
-
-Réponds uniquement avec un objet JSON valide ayant
-exactement les 17 clés suivantes.
-Chaque valeur doit être une chaîne de caractères en français.
+Réponds uniquement avec un objet JSON valide.
+Chaque valeur doit être une chaîne en français.
 
 ${JSON.stringify(structure, null, 2)}
 `;
 
-    // 7. Génération avec OpenAI
+    // 7. Appel du service IA
     const aiResponse = await fetch(
       "https://api.openai.com/v1/chat/completions",
       {
@@ -229,42 +277,64 @@ ${JSON.stringify(structure, null, 2)}
         },
         body: JSON.stringify({
           model: "gpt-4o-mini",
-          response_format: { type: "json_object" },
+          response_format: {
+            type: "json_object"
+          },
           messages: [
             {
               role: "system",
               content:
-                "Tu es un expert pédagogique du système éducatif nigérien. Tu réponds exclusivement en JSON valide."
+                "Tu es un expert en pédagogie. Réponds exclusivement en JSON valide et en français."
             },
             {
               role: "user",
               content: prompt
             }
           ],
-          max_tokens: 5000
+          max_tokens: 5000,
+          temperature: 0.4
         })
       }
     );
 
     if (!aiResponse.ok) {
-      const errorData = await aiResponse.json().catch(() => ({}));
-      console.error("Erreur IA :", errorData);
+      console.error(
+        "Erreur API IA :",
+        aiResponse.status,
+        await aiResponse.text()
+      );
 
-      return reponse(502, {
-        error: "Le service de génération n'a pas répondu correctement."
-      });
+      return erreur(
+        502,
+        "Le service IA n'a pas répondu. Vérifiez la clé API et le crédit OpenAI."
+      );
     }
 
     const result = await aiResponse.json();
-    const contenu = result.choices?.[0]?.message?.content;
+
+    const contenu =
+      result.choices?.[0]?.message?.content;
 
     if (!contenu) {
-      return reponse(502, {
-        error: "Aucun contenu pédagogique reçu."
-      });
+      return erreur(
+        502,
+        "Aucun contenu pédagogique reçu."
+      );
     }
 
-    const parsed = JSON.parse(contenu);
+    // 8. Lire la fiche générée
+    let parsed;
+
+    try {
+      parsed = JSON.parse(contenu);
+    } catch {
+      console.error("Réponse JSON IA invalide :", contenu);
+      return erreur(
+        502,
+        "La réponse IA est invalide. Veuillez réessayer."
+      );
+    }
+
     const fiche = {};
 
     for (const champ of CHAMPS) {
@@ -278,13 +348,18 @@ ${JSON.stringify(structure, null, 2)}
             : JSON.stringify(valeur);
     }
 
-    return reponse(200, { fiche });
+    // 9. Réponse attendue par index.html
+    return reponse(200, {
+      succes: true,
+      fiche: fiche
+    });
 
   } catch (error) {
-    console.error("Erreur génération fiche :", error);
+    console.error("Erreur génération :", error);
 
-    return reponse(500, {
-      error: "Une erreur est survenue pendant la génération."
-    });
+    return erreur(
+      500,
+      "Une erreur est survenue pendant la génération de la fiche."
+    );
   }
 };
